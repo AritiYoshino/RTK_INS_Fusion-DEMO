@@ -48,6 +48,8 @@ public:
       declare_parameter<double>("initial_roll_deg", 1.573),
       declare_parameter<double>("initial_pitch_deg", 0.705),
       declare_parameter<double>("initial_yaw_deg", 278.554));
+    fusion_method_ = fusion_method_from_id(declare_parameter<int>("fusion_method", 0));
+    RCLCPP_INFO(get_logger(), "Fusion method: %s", fusion_method_name(fusion_method_));
     accel_noise_ = declare_parameter<double>("accel_noise_density", 0.02);
     gyro_noise_ = declare_parameter<double>("gyro_noise_density", 0.002);
     accel_bias_rw_ = declare_parameter<double>("accel_bias_random_walk", 0.0002);
@@ -153,7 +155,8 @@ private:
     const Vector3d antenna_position_ned = Vector3d::Zero();
     filter_ = std::make_unique<GnssInsEstimator>(
       antenna_position_ned - initial_attitude * lever_arm_, Vector3d::Zero(),
-      initial_attitude, lever_arm_, accel_noise_, gyro_noise_, accel_bias_rw_, gyro_bias_rw_);
+      initial_attitude, lever_arm_, accel_noise_, gyro_noise_, accel_bias_rw_, gyro_bias_rw_,
+      fusion_method_);
     RCLCPP_INFO(get_logger(),
       "Initialized local map at GNSS %.8f, %.8f, %.3f; initial RPY %.3f, %.3f, %.3f deg",
       message.latitude, message.longitude, message.altitude,
@@ -273,6 +276,7 @@ private:
 
   Vector3d lever_arm_ = Vector3d::Zero();
   Vector3d initial_rpy_deg_ = Vector3d::Zero();
+  FusionMethod fusion_method_ = FusionMethod::kEkf;
   double accel_noise_ = 0.02;
   double gyro_noise_ = 0.002;
   double accel_bias_rw_ = 0.0002;

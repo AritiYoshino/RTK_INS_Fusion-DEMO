@@ -20,7 +20,15 @@ find_package(Eigen3 REQUIRED)
 
 # Reusable navigation algorithms, shared by both ROS nodes.
 add_library(gnss_ins_core STATIC
-  src/navigation/eskf.cpp
+  src/fusion/algorithms/eskf_core.cpp
+  src/fusion/algorithms/fusion_method.cpp
+  src/fusion/algorithms/gnss_update_factory.cpp
+  src/fusion/algorithms/gnss_update_ekf.cpp
+  src/fusion/algorithms/gnss_update_iekf.cpp
+  src/fusion/algorithms/gnss_update_robust_adaptive.cpp
+  src/fusion/algorithms/gnss_update_complementary.cpp
+  src/fusion/algorithms/gnss_update_sigma_point.cpp
+  src/fusion/algorithms/gnss_update_stkf.cpp
   src/navigation/gnss_ins_estimator.cpp
   src/navigation/ins_mechanization.cpp
   src/navigation/geodesy.cpp

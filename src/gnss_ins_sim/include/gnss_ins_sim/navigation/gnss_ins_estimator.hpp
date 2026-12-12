@@ -1,7 +1,8 @@
 #pragma once
 
-#include "gnss_ins_sim/navigation/eskf.hpp"
+#include "gnss_ins_sim/fusion/algorithms/eskf_core.hpp"
 #include "gnss_ins_sim/navigation/ins_mechanization.hpp"
+#include "gnss_ins_sim/fusion/algorithms/gnss_update_strategy.hpp"
 
 namespace gnss_ins_sim
 {
@@ -17,7 +18,8 @@ public:
                    double accel_noise,
                    double gyro_noise,
                    double accel_bias_rw,
-                   double gyro_bias_rw);
+                   double gyro_bias_rw,
+                   FusionMethod method = FusionMethod::kEkf);
 
   void propagate(const Eigen::Vector3d & raw_delta_angle,
                  const Eigen::Vector3d & raw_delta_velocity,
@@ -34,5 +36,7 @@ private:
   InsMechanization mechanization_;
   GnssInsEskf eskf_;
   Eigen::Vector3d lever_arm_frd_;
+  std::unique_ptr<GnssUpdateStrategy> update_strategy_;
+  double elapsed_since_gnss_update_s_ = 0.0;
 };
 }  // namespace gnss_ins_sim

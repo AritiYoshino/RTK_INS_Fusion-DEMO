@@ -23,16 +23,12 @@ public:
                             const Eigen::Vector3d & angular_rate_frd,
                             const Eigen::Vector3d & specific_force_frd,
                             double dt);
-  ErrorState15d update_gnss(const InsState & state,
-                            const Eigen::Vector3d & lever_arm_frd,
-                            const Eigen::Vector3d & antenna_position_ned,
-                            const Eigen::Vector3d & sigma_ned,
-                            Eigen::Vector3d & residual_ned);
   void apply_bias_correction(const Eigen::Vector3d & accel_bias_error,
                              const Eigen::Vector3d & gyro_bias_error);
 
   const Eigen::Vector3d & accel_bias() const;
   const Eigen::Vector3d & gyro_bias() const;
+  Matrix15d & covariance();
   const Matrix15d & covariance() const;
 
 private:

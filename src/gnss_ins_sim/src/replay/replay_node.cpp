@@ -42,6 +42,9 @@ ReplayNode::ReplayNode()
     declare_parameter<double>("lever_arm_x", 0.045),
     declare_parameter<double>("lever_arm_y", 0.46),
     declare_parameter<double>("lever_arm_z", -0.238));
+  const FusionMethod fusion_method = fusion_method_from_id(
+    declare_parameter<int>("fusion_method", 0));
+  RCLCPP_INFO(get_logger(), "Fusion method: %s", fusion_method_name(fusion_method));
   const double accel_noise = declare_parameter<double>("accel_noise_density", 0.02);
   const double gyro_noise = declare_parameter<double>("gyro_noise_density", 0.002);
   const double accel_bias_rw = declare_parameter<double>("accel_bias_random_walk", 0.0002);
@@ -118,7 +121,8 @@ ReplayNode::ReplayNode()
     initial_fix.latitude, initial_fix.longitude, initial_fix.height);
   filter_ = std::make_unique<GnssInsEstimator>(
     initial_antenna_position - initial_attitude * lever_arm, initial_velocity,
-    initial_attitude, lever_arm, accel_noise, gyro_noise, accel_bias_rw, gyro_bias_rw);
+    initial_attitude, lever_arm, accel_noise, gyro_noise, accel_bias_rw, gyro_bias_rw,
+    fusion_method);
   gnss_index_ = static_cast<std::size_t>(std::lower_bound(
     gnss_.begin(), gnss_.end(), start_time_,
     [](const GnssSample & sample, double time) {return sample.time < time;}) - gnss_.begin());

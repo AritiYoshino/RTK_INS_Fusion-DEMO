@@ -96,8 +96,12 @@ gnss_rate = float(config.get("gnss_fusion_rate_hz", 1.0))
 if playback <= 0 or gnss_rate < 0:
     raise SystemExit("playback_rate 必须大于 0，gnss_fusion_rate_hz 不能小于 0")
 
+method = config.get("fusion_method", 0)
+if isinstance(method, bool) or not isinstance(method, int) or method not in range(7):
+    raise SystemExit("fusion_method 必须是 0(EKF)、1(IEKF)、2(抗差/自适应EKF)、3(互补滤波)、4(UKF)、5(CKF) 或 6(STKF)")
+
 values = [
-    str(sensor_index), bag, name, str(playback), str(gnss_enabled).lower(), str(gnss_rate),
+    str(sensor_index), bag, name, str(playback), str(method), str(gnss_enabled).lower(), str(gnss_rate),
     *(str(v) for v in lever), *(str(v) for v in rpy),
     scalar("accel_noise_density", 0.02), scalar("gyro_noise_density", 0.002),
     scalar("accel_bias_random_walk", 0.0002), scalar("gyro_bias_random_walk", 0.00002),
@@ -116,7 +120,7 @@ PY
   exit 1
 fi
 mapfile -t CFG <<< "$CONFIG_VALUES"
-if (( ${#CFG[@]} != 23 )); then
+if (( ${#CFG[@]} != 24 )); then
   echo "配置解析字段数量错误，请检查 YAML 配置。" >&2
   exit 1
 fi
@@ -124,15 +128,16 @@ SENSOR_INDEX="${CFG[0]}"
 DATASET="${CFG[1]}"
 SENSOR_NAME="${CFG[2]}"
 PLAYBACK_RATE="${CFG[3]}"
-GNSS_ENABLED="${CFG[4]}"
-GNSS_RATE="${CFG[5]}"
-LEVER_X="${CFG[6]}"; LEVER_Y="${CFG[7]}"; LEVER_Z="${CFG[8]}"
-ROLL="${CFG[9]}"; PITCH="${CFG[10]}"; YAW="${CFG[11]}"
-ACCEL_NOISE="${CFG[12]}"; GYRO_NOISE="${CFG[13]}"
-ACCEL_BIAS_RW="${CFG[14]}"; GYRO_BIAS_RW="${CFG[15]}"
-PATH_STRIDE="${CFG[16]}"; PATH_POINT_STRIDE="${CFG[17]}"
-IMU_TOPIC="${CFG[18]}"; GNSS_TOPIC="${CFG[19]}"
-ODOMETRY_TOPIC="${CFG[20]}"; FIX_TOPIC="${CFG[21]}"; PATH_TOPIC="${CFG[22]}"
+FUSION_METHOD="${CFG[4]}"
+GNSS_ENABLED="${CFG[5]}"
+GNSS_RATE="${CFG[6]}"
+LEVER_X="${CFG[7]}"; LEVER_Y="${CFG[8]}"; LEVER_Z="${CFG[9]}"
+ROLL="${CFG[10]}"; PITCH="${CFG[11]}"; YAW="${CFG[12]}"
+ACCEL_NOISE="${CFG[13]}"; GYRO_NOISE="${CFG[14]}"
+ACCEL_BIAS_RW="${CFG[15]}"; GYRO_BIAS_RW="${CFG[16]}"
+PATH_STRIDE="${CFG[17]}"; PATH_POINT_STRIDE="${CFG[18]}"
+IMU_TOPIC="${CFG[19]}"; GNSS_TOPIC="${CFG[20]}"
+ODOMETRY_TOPIC="${CFG[21]}"; FIX_TOPIC="${CFG[22]}"; PATH_TOPIC="${CFG[23]}"
 BAG="$ROOT/output/rosbags/$DATASET"
 if [[ ! -d "$BAG" ]]; then
   echo "找不到 rosbag: $BAG" >&2
@@ -152,7 +157,7 @@ fi
 
 hold='rc=$?; echo; echo "命令已退出 (status=$rc)。按 Enter 保持/关闭此标签。"; read -r _'
 base="source '$ROS_SETUP'; source '$ROOT/install/setup.bash'; cd '$ROOT'; "
-fusion_cmd="$base ros2 launch gnss_ins_sim bag_fusion.launch.py lever_arm_x:=$LEVER_X lever_arm_y:=$LEVER_Y lever_arm_z:=$LEVER_Z initial_roll_deg:=$ROLL initial_pitch_deg:=$PITCH initial_yaw_deg:=$YAW accel_noise_density:=$ACCEL_NOISE gyro_noise_density:=$GYRO_NOISE accel_bias_random_walk:=$ACCEL_BIAS_RW gyro_bias_random_walk:=$GYRO_BIAS_RW path_publish_stride:=$PATH_STRIDE path_point_stride:=$PATH_POINT_STRIDE gnss_fusion_enabled:=$GNSS_ENABLED gnss_fusion_rate_hz:=$GNSS_RATE imu_topic:=$IMU_TOPIC gnss_topic:=$GNSS_TOPIC odometry_topic:=$ODOMETRY_TOPIC fused_fix_topic:=$FIX_TOPIC path_topic:=$PATH_TOPIC; $hold"
+fusion_cmd="$base ros2 launch gnss_ins_sim bag_fusion.launch.py lever_arm_x:=$LEVER_X lever_arm_y:=$LEVER_Y lever_arm_z:=$LEVER_Z initial_roll_deg:=$ROLL initial_pitch_deg:=$PITCH initial_yaw_deg:=$YAW accel_noise_density:=$ACCEL_NOISE gyro_noise_density:=$GYRO_NOISE accel_bias_random_walk:=$ACCEL_BIAS_RW gyro_bias_random_walk:=$GYRO_BIAS_RW path_publish_stride:=$PATH_STRIDE path_point_stride:=$PATH_POINT_STRIDE fusion_method:=$FUSION_METHOD gnss_fusion_enabled:=$GNSS_ENABLED gnss_fusion_rate_hz:=$GNSS_RATE imu_topic:=$IMU_TOPIC gnss_topic:=$GNSS_TOPIC odometry_topic:=$ODOMETRY_TOPIC fused_fix_topic:=$FIX_TOPIC path_topic:=$PATH_TOPIC; $hold"
 
 if [[ "${1:-}" == "--bootstrap" ]]; then
   open_tab() {

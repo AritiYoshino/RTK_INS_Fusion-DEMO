@@ -11,17 +11,17 @@
 ```text
 src/gnss_ins_sim/
 ├── include/gnss_ins_sim/
-│   ├── types.hpp          # IMU、GNSS、真值和坐标数据类型
-│   ├── dataset.hpp        # 数据集读取接口
-│   ├── geodesy.hpp        # WGS-84、局部坐标和坐标系转换接口
-│   ├── eskf.hpp           # 15 状态 ESKF 接口
-│   └── replay_node.hpp    # ROS 2 节点入口
+│   ├── fusion/algorithms/ # 算法选择、策略接口和工厂
+│   ├── navigation/       # 捷联机械编排、估计器、地理坐标工具
+│   ├── data/             # 数据集读取接口
+│   └── replay/            # 回放节点接口
 └── src/
-    ├── main.cpp           # ROS 2 初始化与节点启动
-    ├── replay_node.cpp    # 参数、回放调度、ROS 话题和 CSV 输出
-    ├── dataset.cpp        # IMU/GNSS/真值文件解析与校验
-    ├── geodesy.cpp        # 坐标转换实现
-    └── eskf.cpp           # 捷联递推和 GNSS 误差状态更新
+    ├── fusion/
+    │   ├── algorithms/   # ESKF 核心及各 GNSS 更新算法实现
+    │   └── fusion_node.cpp
+    ├── navigation/       # 惯导传播和估计器门面
+    ├── replay/           # CSV 回放与 ROS 发布
+    └── data/             # IMU/GNSS/真值文件解析
 ```
 
 ## 环境与编译
@@ -180,6 +180,7 @@ ros2 topic echo /ins/odometry --field pose.pose.position
 启动参数集中在 [`src/gnss_ins_sim/config/start_bag_fusion.yaml`](src/gnss_ins_sim/config/start_bag_fusion.yaml)：
 
 - `sensor_index`: 选择传感器数据包，`0`=ADIS16460、`1`=ADIS16465、`2`=ICM20602、`3`=i300。
+- `fusion_method`: 融合算法编号：`0`=EKF（默认）、`1`=IEKF、`2`=抗差/自适应 EKF、`3`=互补滤波、`4`=UKF GNSS 更新、`5`=CKF GNSS 更新、`6`=STKF（强跟踪 EKF）。bag 融合和 CSV 回放都读取此 YAML 设置。UKF/CKF 使用 sigma 点处理 GNSS 非线性观测，IMU 误差协方差仍由 ESKF 传播。
 - `gnss_fusion_enabled`: 设为 `false` 可关闭 GNSS 位置校正；第一条 GNSS 仍用于设置局部坐标原点，因此轨迹能以本地 ENU 表示并观察 IMU 漂移。
 - `gnss_fusion_rate_hz`: GNSS 校正最高频率，设为 `0` 表示使用 bag 中的每条 GNSS 数据。
 - `playback_rate`: rosbag 播放倍率，默认 `1.0`。

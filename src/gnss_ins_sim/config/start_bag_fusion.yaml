@@ -31,6 +31,9 @@ sensors:
     lever_arm: [-0.075, 0.46, -0.218]
     initial_rpy_deg: [1.50689, -0.07204, 278.53459]
 
+# Fusion algorithm selector: 0=EKF, 1=IEKF, 2=robust/adaptive EKF, 3=complementary, 4=UKF, 5=CKF, 6=STKF.
+fusion_method: 0
+
 fusion:
   accel_noise_density: 0.02
   gyro_noise_density: 0.002

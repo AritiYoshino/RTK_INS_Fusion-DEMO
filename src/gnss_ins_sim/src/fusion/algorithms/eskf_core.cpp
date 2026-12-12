@@ -1,6 +1,7 @@
-#include "gnss_ins_sim/navigation/eskf.hpp"
+#include "gnss_ins_sim/fusion/algorithms/eskf_core.hpp"
 
 #include "gnss_ins_sim/navigation/math.hpp"
+
 
 namespace gnss_ins_sim
 {
@@ -8,7 +9,6 @@ namespace
 {
 using Eigen::Matrix3d;
 using Eigen::Vector3d;
-using Matrix315d = Eigen::Matrix<double, 3, 15>;
 }
 
 GnssInsEskf::GnssInsEskf(double accel_noise,
@@ -51,32 +51,6 @@ void GnssInsEskf::propagate_covariance(const InsState & state,
   covariance_ = 0.5 * (covariance_ + covariance_.transpose());
 }
 
-ErrorState15d GnssInsEskf::update_gnss(const InsState & state,
-                                       const Vector3d & lever_arm_frd,
-                                       const Vector3d & antenna_position_ned,
-                                       const Vector3d & sigma_ned,
-                                       Vector3d & residual_ned)
-{
-  const Matrix3d rotation = state.q_ned_frd.toRotationMatrix();
-  residual_ned = antenna_position_ned -
-    (state.position_ned + rotation * lever_arm_frd);
-  Matrix315d observation = Matrix315d::Zero();
-  observation.block<3, 3>(0, 0).setIdentity();
-  observation.block<3, 3>(0, 6) = -rotation * skew(lever_arm_frd);
-  const Matrix3d measurement_covariance = sigma_ned.array().square().matrix().asDiagonal();
-  const Matrix3d innovation_covariance =
-    observation * covariance_ * observation.transpose() + measurement_covariance;
-  const Eigen::Matrix<double, 15, 3> gain =
-    innovation_covariance.ldlt().solve(observation * covariance_).transpose();
-  const ErrorState15d correction = gain * residual_ned;
-
-  const Matrix15d residual_map = identity_ - gain * observation;
-  covariance_ = residual_map * covariance_ * residual_map.transpose() +
-                gain * measurement_covariance * gain.transpose();
-  covariance_ = 0.5 * (covariance_ + covariance_.transpose());
-  return correction;
-}
-
 void GnssInsEskf::apply_bias_correction(const Vector3d & accel_bias_error,
                                         const Vector3d & gyro_bias_error)
 {
@@ -84,6 +58,7 @@ void GnssInsEskf::apply_bias_correction(const Vector3d & accel_bias_error,
   gyro_bias_ += gyro_bias_error;
 }
 
+Matrix15d & GnssInsEskf::covariance() {return covariance_;}
 const Eigen::Vector3d & GnssInsEskf::accel_bias() const {return accel_bias_;}
 const Eigen::Vector3d & GnssInsEskf::gyro_bias() const {return gyro_bias_;}
 const Matrix15d & GnssInsEskf::covariance() const {return covariance_;}
