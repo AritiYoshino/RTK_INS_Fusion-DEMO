@@ -1,0 +1,45 @@
+# Parameters for scripts/start_bag_fusion.sh
+# Select one recorded IMU dataset with sensor_index (0 to 3).
+sensor_index: 0
+playback_rate: 1.0
+
+# true: apply GNSS corrections; false: initialize the local origin from the
+# first fix, then run IMU-only so inertial drift is visible.
+gnss_fusion_enabled: true
+# Maximum accepted GNSS correction rate in Hz. Set 0 to use every bag fix.
+gnss_fusion_rate_hz: 1.0
+
+sensors:
+  0:
+    name: ADIS16460
+    bag: adis16460
+    lever_arm: [0.045, 0.46, -0.238]
+    initial_rpy_deg: [1.57299, 0.70472, 278.55380]
+  1:
+    name: ADIS16465
+    bag: adis16465
+    lever_arm: [-0.073, 0.302, 0.087]
+    initial_rpy_deg: [1.72019, -0.10776, 274.48263]
+  2:
+    name: ICM20602
+    bag: icm20602
+    lever_arm: [-0.073, 0.302, 0.087]
+    initial_rpy_deg: [1.63086, -0.13135, 276.88267]
+  3:
+    name: i300
+    bag: i300
+    lever_arm: [-0.075, 0.46, -0.218]
+    initial_rpy_deg: [1.50689, -0.07204, 278.53459]
+
+fusion:
+  accel_noise_density: 0.02
+  gyro_noise_density: 0.002
+  accel_bias_random_walk: 0.0002
+  gyro_bias_random_walk: 0.00002
+  path_publish_stride: 100
+  path_point_stride: 10
+  imu_topic: /imu/data_raw
+  gnss_topic: /gnss/fix
+  odometry_topic: /ins/odometry
+  fused_fix_topic: /ins/fix
+  path_topic: /ins/path

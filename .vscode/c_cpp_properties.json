@@ -1,0 +1,17 @@
+{
+  "configurations": [
+    {
+      "name": "ROS 2 Jazzy",
+      "compileCommands": "${workspaceFolder}/build/gnss_ins_sim/compile_commands.json",
+      "includePath": [
+        "${workspaceFolder}/src/gnss_ins_sim/include",
+        "/opt/ros/jazzy/include/**",
+        "/usr/include/eigen3"
+      ],
+      "compilerPath": "/usr/bin/c++",
+      "cppStandard": "c++17",
+      "intelliSenseMode": "linux-gcc-x64"
+    }
+  ],
+  "version": 4
+}
