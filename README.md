@@ -30,7 +30,7 @@ src/gnss_ins_sim/
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-cd /home/lrasm/RTK-VINS_Fusion
+cd /home/lrasm/RTK-INS_Fusion
 colcon build --symlink-install --packages-select gnss_ins_sim --cmake-args -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 source install/setup.bash
 ```
@@ -41,7 +41,7 @@ source install/setup.bash
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-cd /home/lrasm/RTK-VINS_Fusion
+cd /home/lrasm/RTK-INS_Fusion
 source install/setup.bash
 ros2 launch gnss_ins_sim visualize.launch.py
 ```
@@ -72,7 +72,7 @@ ros2 launch gnss_ins_sim replay.launch.py duration_sec:=30 playback_rate:=20
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-source /home/lrasm/RTK-VINS_Fusion/install/setup.bash
+source /home/lrasm/RTK-INS_Fusion/install/setup.bash
 ros2 topic list
 ros2 topic echo /ins/odometry
 ros2 topic hz /imu/data_raw
@@ -147,7 +147,7 @@ ros2 param set /gnss_ins_replay playback_rate 2.0
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-cd /home/lrasm/RTK-VINS_Fusion
+cd /home/lrasm/RTK-INS_Fusion
 source install/setup.bash
 ros2 launch gnss_ins_sim bag_fusion.launch.py
 ```
@@ -156,7 +156,7 @@ ros2 launch gnss_ins_sim bag_fusion.launch.py
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-ros2 bag play /home/lrasm/RTK-VINS_Fusion/output/rosbags/adis16460 --clock -r 1
+ros2 bag play /home/lrasm/RTK-INS_Fusion/output/rosbags/adis16460 --clock -r 1
 ```
 
 融合节点订阅 `/imu/data_raw` 和 `/gnss/fix`，发布 `/ins/odometry`（map 下的 ENU 坐标）、`/ins/fix`（估计经纬高）和 `/ins/path`（RViz 轨迹）。查看估计经纬高：
@@ -177,7 +177,7 @@ ros2 topic echo /ins/odometry --field pose.pose.position
 ./scripts/start_bag_fusion.sh
 ```
 
-启动参数集中在 [`src/gnss_ins_sim/config/start_bag_fusion.yaml`](src/gnss_ins_sim/config/start_bag_fusion.yaml)：
+启动参数集中在 [`config/start_bag_fusion.yaml`](config/start_bag_fusion.yaml)：
 
 - `sensor_index`: 选择传感器数据包，`0`=ADIS16460、`1`=ADIS16465、`2`=ICM20602、`3`=i300。
 - `fusion_method`: 融合算法编号：`0`=EKF（默认）、`1`=IEKF、`2`=抗差/自适应 EKF、`3`=互补滤波、`4`=UKF GNSS 更新、`5`=CKF GNSS 更新、`6`=STKF（强跟踪 EKF）。bag 融合和 CSV 回放都读取此 YAML 设置。UKF/CKF 使用 sigma 点处理 GNSS 非线性观测，IMU 误差协方差仍由 ESKF 传播。

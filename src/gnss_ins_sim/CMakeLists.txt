@@ -74,5 +74,7 @@ ament_target_dependencies(gnss_ins_fusion
 install(TARGETS gnss_ins_core gnss_ins_replay gnss_ins_fusion DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY include/ DESTINATION include)
 install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../../config/
+  DESTINATION share/${PROJECT_NAME}/config)
 
 ament_package()

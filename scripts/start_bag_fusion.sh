@@ -5,7 +5,7 @@ ROS_SETUP=/opt/ros/jazzy/setup.bash
 SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 SCRIPT_DIR="$(dirname "$SCRIPT_PATH")"
 ROOT="$(dirname "$SCRIPT_DIR")"
-DEFAULT_CONFIG="$ROOT/src/gnss_ins_sim/config/start_bag_fusion.yaml"
+DEFAULT_CONFIG="$ROOT/config/start_bag_fusion.yaml"
 
 # Wait for the fusion publisher before subscribing, then stream every update.
 if [[ "${1:-}" == "--echo" ]]; then

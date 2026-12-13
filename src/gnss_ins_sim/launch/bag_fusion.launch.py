@@ -3,9 +3,18 @@ from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
+from ament_index_python.packages import get_package_share_directory
+from pathlib import Path
+import yaml
 
 
 def generate_launch_description():
+    config_path = Path(get_package_share_directory('gnss_ins_sim')) / 'config' / 'start_bag_fusion.yaml'
+    with config_path.open(encoding='utf-8') as config_stream:
+        config = yaml.safe_load(config_stream)
+    sensor = config['sensors'][config.get('sensor_index', 0)]
+    fusion_config = config.get('fusion', {})
+
     arguments = [
         DeclareLaunchArgument(
             'rviz_config',
@@ -13,26 +22,26 @@ def generate_launch_description():
                 FindPackageShare('gnss_ins_sim'), 'config', 'bag_fusion.rviz'
             ]),
         ),
-        DeclareLaunchArgument('lever_arm_x', default_value='0.045'),
-        DeclareLaunchArgument('lever_arm_y', default_value='0.46'),
-        DeclareLaunchArgument('lever_arm_z', default_value='-0.238'),
-        DeclareLaunchArgument('initial_roll_deg', default_value='1.573'),
-        DeclareLaunchArgument('initial_pitch_deg', default_value='0.705'),
-        DeclareLaunchArgument('initial_yaw_deg', default_value='278.554'),
-        DeclareLaunchArgument('path_publish_stride', default_value='100'),
-        DeclareLaunchArgument('path_point_stride', default_value='10'),
-        DeclareLaunchArgument('fusion_method', default_value='0'),
-        DeclareLaunchArgument('gnss_fusion_enabled', default_value='true'),
-        DeclareLaunchArgument('gnss_fusion_rate_hz', default_value='1.0'),
-        DeclareLaunchArgument('accel_noise_density', default_value='0.02'),
-        DeclareLaunchArgument('gyro_noise_density', default_value='0.002'),
-        DeclareLaunchArgument('accel_bias_random_walk', default_value='0.0002'),
-        DeclareLaunchArgument('gyro_bias_random_walk', default_value='0.00002'),
-        DeclareLaunchArgument('imu_topic', default_value='/imu/data_raw'),
-        DeclareLaunchArgument('gnss_topic', default_value='/gnss/fix'),
-        DeclareLaunchArgument('odometry_topic', default_value='/ins/odometry'),
-        DeclareLaunchArgument('fused_fix_topic', default_value='/ins/fix'),
-        DeclareLaunchArgument('path_topic', default_value='/ins/path'),
+        DeclareLaunchArgument('lever_arm_x', default_value=str(sensor['lever_arm'][0])),
+        DeclareLaunchArgument('lever_arm_y', default_value=str(sensor['lever_arm'][1])),
+        DeclareLaunchArgument('lever_arm_z', default_value=str(sensor['lever_arm'][2])),
+        DeclareLaunchArgument('initial_roll_deg', default_value=str(sensor['initial_rpy_deg'][0])),
+        DeclareLaunchArgument('initial_pitch_deg', default_value=str(sensor['initial_rpy_deg'][1])),
+        DeclareLaunchArgument('initial_yaw_deg', default_value=str(sensor['initial_rpy_deg'][2])),
+        DeclareLaunchArgument('path_publish_stride', default_value=str(fusion_config.get('path_publish_stride', 100))),
+        DeclareLaunchArgument('path_point_stride', default_value=str(fusion_config.get('path_point_stride', 10))),
+        DeclareLaunchArgument('fusion_method', default_value=str(config.get('fusion_method', 0))),
+        DeclareLaunchArgument('gnss_fusion_enabled', default_value=str(config.get('gnss_fusion_enabled', True)).lower()),
+        DeclareLaunchArgument('gnss_fusion_rate_hz', default_value=str(config.get('gnss_fusion_rate_hz', 1.0))),
+        DeclareLaunchArgument('accel_noise_density', default_value=str(fusion_config.get('accel_noise_density', 0.02))),
+        DeclareLaunchArgument('gyro_noise_density', default_value=str(fusion_config.get('gyro_noise_density', 0.002))),
+        DeclareLaunchArgument('accel_bias_random_walk', default_value=str(fusion_config.get('accel_bias_random_walk', 0.0002))),
+        DeclareLaunchArgument('gyro_bias_random_walk', default_value=str(fusion_config.get('gyro_bias_random_walk', 0.00002))),
+        DeclareLaunchArgument('imu_topic', default_value=str(fusion_config.get('imu_topic', '/imu/data_raw'))),
+        DeclareLaunchArgument('gnss_topic', default_value=str(fusion_config.get('gnss_topic', '/gnss/fix'))),
+        DeclareLaunchArgument('odometry_topic', default_value=str(fusion_config.get('odometry_topic', '/ins/odometry'))),
+        DeclareLaunchArgument('fused_fix_topic', default_value=str(fusion_config.get('fused_fix_topic', '/ins/fix'))),
+        DeclareLaunchArgument('path_topic', default_value=str(fusion_config.get('path_topic', '/ins/path'))),
     ]
     fusion = Node(
         package='gnss_ins_sim',
