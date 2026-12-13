@@ -2,3 +2,6 @@
 /install/
 /log/
 /output/
+__pycache__/
+.pytest_cache/
+*.py[cod]

@@ -1,8 +1,8 @@
 #pragma once
 
 #include "gnss_ins_sim/data/dataset.hpp"
-#include "gnss_ins_sim/navigation/geodesy.hpp"
-#include "gnss_ins_sim/navigation/gnss_ins_estimator.hpp"
+#include "gnss_ins_sim/fusion/fusion_engine.hpp"
+#include "path_history.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -54,8 +54,8 @@ private:
   std::vector<ImuSample> imu_;
   std::vector<GnssSample> gnss_;
   std::vector<TruthSample> truth_;
-  std::unique_ptr<LocalNed> local_ned_;
-  std::unique_ptr<GnssInsEstimator> filter_;
+  std::unique_ptr<FusionEngine> engine_;
+  FusionResult result_;
   std::size_t imu_index_ = 0;
   std::size_t end_index_ = 0;
   std::size_t gnss_index_ = 0;
@@ -79,8 +79,8 @@ private:
   std::string estimate_path_topic_;
   std::string truth_path_topic_;
   int path_publish_stride_ = 200;
-  nav_msgs::msg::Path estimate_path_;
-  nav_msgs::msg::Path truth_path_;
+  ros::PathHistory estimate_path_;
+  ros::PathHistory truth_path_;
   std::ofstream csv_;
   std::size_t imu_count_ = 0;
   std::size_t gnss_count_ = 0;

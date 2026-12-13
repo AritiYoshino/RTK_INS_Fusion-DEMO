@@ -1,0 +1,19 @@
+# 公共参数。可在数据集的 fusion 中覆盖，输入话题还可在 sensors 中覆盖。
+fusion:
+  accel_noise_density: 0.02
+  gyro_noise_density: 0.002
+  accel_bias_random_walk: 0.0002
+  gyro_bias_random_walk: 0.00002
+  # 按 IMU 数据时间缓存乱序消息。0 仅适用于已严格排序的流。
+  reorder_window_s: 0.25
+  buffer_capacity: 4096
+  imu_gap_warning_s: 0.1
+  path_publish_stride: 100
+  path_point_stride: 10
+  path_max_points: 20000
+  imu_topic: /imu/data_raw
+  gnss_topic: /gnss/fix
+  odometry_topic: /ins/odometry
+  fused_fix_topic: /ins/fix
+  path_topic: /ins/path
+  update_topic: /ins/gnss_update

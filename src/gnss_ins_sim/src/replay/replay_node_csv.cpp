@@ -12,7 +12,7 @@ void ReplayNode::write_csv(const ImuSample & sample, const TruthSample * truth,
   if (!csv_) {
     return;
   }
-  const Geodetic position = local_ned_->from_ned(filter_->position());
+  const Geodetic position = engine_->frame().from_ned(result_.state.position_ned);
   csv_ << sample.time << ',' << position.latitude << ',' << position.longitude << ',' <<
     position.height << ',';
   if (truth) {

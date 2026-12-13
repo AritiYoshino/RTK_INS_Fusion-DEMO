@@ -1,0 +1,40 @@
+name: Build and test
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build without ROS or recording adapters
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libeigen3-dev libgtest-dev
+          cmake -S src/gnss_ins_sim -B build/core -DGNSS_INS_WITH_ROS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/core --parallel 2
+          ctest --test-dir build/core --output-on-failure
+
+  ros:
+    runs-on: ubuntu-24.04
+    container: ros:jazzy-ros-base
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ROS adapters and run headless tests
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          apt-get update
+          apt-get install -y libeigen3-dev libjsoncpp-dev pkg-config python3-pytest python3-yaml \
+            python3-colcon-common-extensions ros-jazzy-ament-cmake-gtest ros-jazzy-ament-cmake-pytest \
+            ros-jazzy-rosbag2-cpp ros-jazzy-nav-msgs ros-jazzy-launch-ros ros-jazzy-sensor-msgs \
+            ros-jazzy-rclpy ros-jazzy-ros2launch
+          MAKEFLAGS=-j2 colcon build --packages-select gnss_ins_sim
+          source install/setup.bash
+          ./scripts/start_bag_fusion.sh --print-config
+          ros2 launch gnss_ins_sim bag_fusion.launch.py --show-args
+          colcon test --packages-select gnss_ins_sim --return-code-on-test-failure
+          colcon test-result --verbose

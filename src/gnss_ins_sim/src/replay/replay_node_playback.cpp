@@ -4,6 +4,8 @@
 #include <chrono>
 #include <cmath>
 #include <limits>
+#include <stdexcept>
+#include <utility>
 
 namespace gnss_ins_sim
 {
@@ -30,7 +32,7 @@ rcl_interfaces::msg::SetParametersResult ReplayNode::on_parameters(
   result.successful = true;
   for (const auto & parameter : parameters) {
     if (parameter.get_name() == "playback_rate") {
-      if (parameter.as_double() < 0.0) {
+      if (!std::isfinite(parameter.as_double()) || parameter.as_double() < 0.0) {
         result.successful = false;
         result.reason = "playback_rate must be non-negative";
         return result;
@@ -46,12 +48,7 @@ void ReplayNode::process_gnss_until(double time)
 {
   while (gnss_index_ < gnss_.size() && gnss_[gnss_index_].time <= time) {
     const GnssSample & sample = gnss_[gnss_index_++];
-    const Eigen::Vector3d measured_position = local_ned_->to_ned(
-      sample.latitude, sample.longitude, sample.height);
-    const Eigen::Vector3d sigma_ned(sample.sigma_lat_lon_height.x(),
-                                    sample.sigma_lat_lon_height.y(),
-                                    sample.sigma_lat_lon_height.z());
-    filter_->update_gnss(measured_position, sigma_ned);
+    engine_->push_gnss(sample);
     publish_gnss(sample);
     ++gnss_count_;
   }
@@ -61,20 +58,33 @@ void ReplayNode::process_sample(std::size_t index)
 {
   const ImuSample & sample = imu_[index];
   const double dt = have_previous_imu_ ? sample.time - previous_imu_time_ : 0.0;
-  if (dt > 0.0) {
-    filter_->propagate(sample.delta_angle, sample.delta_velocity, dt);
-  }
-  publish_imu(sample, dt);
+  // File timestamps are already ordered. Submit all fixes first so the shared
+  // synchronizer can split the current IMU increment at each measurement.
   process_gnss_until(sample.time);
+  ImuReading reading{sample.time, Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero()};
+  if (dt > 0.0) {
+    reading.angular_rate_frd = sample.delta_angle / dt;
+    reading.specific_force_frd = sample.delta_velocity / dt;
+  }
+  auto outputs = engine_->push_imu(reading);
+  publish_imu(sample, dt);
+  previous_imu_time_ = sample.time;
+  have_previous_imu_ = true;
+  if (outputs.empty() && !engine_->initialized()) {
+    ++imu_count_;
+    return;
+  }
+  if (outputs.size() != 1) {throw std::runtime_error("invalid ordered replay sample");}
+  result_ = std::move(outputs.front());
 
   const TruthSample * truth = nullptr;
   double horizontal_error = std::numeric_limits<double>::quiet_NaN();
   double position_error = std::numeric_limits<double>::quiet_NaN();
   if (!truth_.empty()) {
     truth = &truth_[nearest_truth_index(sample.time)];
-    const Eigen::Vector3d truth_position = local_ned_->to_ned(
+    const Eigen::Vector3d truth_position = engine_->frame().to_ned(
       truth->latitude, truth->longitude, truth->height);
-    const Eigen::Vector3d error = filter_->position() - truth_position;
+    const Eigen::Vector3d error = result_.state.position_ned - truth_position;
     horizontal_error = error.head<2>().norm();
     position_error = error.norm();
     horizontal_error_sq_sum_ += horizontal_error * horizontal_error;
@@ -95,8 +105,6 @@ void ReplayNode::process_sample(std::size_t index)
     publish_paths(sample, truth);
   }
   ++imu_count_;
-  previous_imu_time_ = sample.time;
-  have_previous_imu_ = true;
 }
 
 void ReplayNode::finish()
