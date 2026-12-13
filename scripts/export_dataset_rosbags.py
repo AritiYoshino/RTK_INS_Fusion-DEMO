@@ -105,16 +105,20 @@ def mat_to_quaternion(m) -> Quaternion:
     return q
 
 
-def truth_orientation(roll_deg, pitch_deg, yaw_deg):
+def rotation_ned_frd(roll_deg, pitch_deg, yaw_deg):
     roll, pitch, yaw = map(math.radians, (roll_deg, pitch_deg, yaw_deg))
     cr, sr = math.cos(roll), math.sin(roll)
     cp, sp = math.cos(pitch), math.sin(pitch)
     cy, sy = math.cos(yaw), math.sin(yaw)
-    rz_ry_rx = [
+    return [
         [cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
         [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
         [-sp, cp * sr, cp * cr],
     ]
+
+
+def truth_orientation(roll_deg, pitch_deg, yaw_deg):
+    rz_ry_rx = rotation_ned_frd(roll_deg, pitch_deg, yaw_deg)
     ned_to_enu = [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, -1.0]]
     frd_to_flu = [[1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]]
     return mat_to_quaternion(matmul(matmul(ned_to_enu, rz_ry_rx), frd_to_flu))
@@ -172,9 +176,12 @@ def make_truth_messages(path: Path, origin, t0: float):
         msg.pose.pose.position.y = north
         msg.pose.pose.position.z = -down
         msg.pose.pose.orientation = truth_orientation(roll, pitch, yaw)
-        msg.twist.twist.linear.x = ve
-        msg.twist.twist.linear.y = vn
-        msg.twist.twist.linear.z = -vd
+        # Odometry.twist is in base_link_truth, not map.
+        rotation = rotation_ned_frd(roll, pitch, yaw)
+        forward, right, down_rate = (vn * x + ve * y + vd * z for x, y, z in zip(*rotation))
+        msg.twist.twist.linear.x = forward
+        msg.twist.twist.linear.y = -right
+        msg.twist.twist.linear.z = -down_rate
         yield time - t0, "/ins/truth", msg
 
 

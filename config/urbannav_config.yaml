@@ -1,0 +1,73 @@
+# UrbanNav Tokyo dataset configuration.
+# sensor_index selects the rover GNSS receiver; run_index selects Odaiba/Shinjuku.
+extends: defaults.yaml
+dataset: urbannav
+data_root: data/UrbanNav Dataset
+coupling_mode: tight # loose or tight
+loose_coupling_available: false # no NavSatFix solution is stored in these bags
+# Approximate Tokyo ECEF seed for the first-epoch pseudorange least-squares solve.
+initial_position_ecef_m: [-3959531.43, 3352536.53, 3697497.19]
+sensor_index: 0
+run_index: 0
+playback_rate: 1.0
+
+# 紧耦合观测模型（各模式均保留可用的伪距和多普勒）
+# 0: 伪距 + 多普勒
+# 1: TDCP/INS（历元间载波相位差分）
+# 2: RTK/INS（基站双差）
+# 3: RTK + TDCP/INS（联合更新，基站间隙仍可用 TDCP）
+tight_coupling_method: 0  # 也可以填 code / tdcp / rtk / rtk_tdcp
+
+# 紧耦合融合算法，独立于松耦合的 fusion_method
+# 0: ESKF（误差状态）
+# 1: IEKF（迭代）
+# 2: Robust EKF（抗差）
+# 3: Adaptive EKF（自适应量测噪声）
+# 4: UKF（无迹）
+# 5: CKF（容积）
+# 6: STKF（强跟踪）
+# 7: Robust Adaptive EKF（抗差 + 自适应）
+# 8: InEKF（左不变误差）
+# 9: FGO（5 历元滑动窗口因子图）
+tight_fusion_method: 9  # 也可以填 eskf / iekf / robust_ekf / ... / fgo
+
+# false: 只用 GNSS 初始化，之后纯惯导。true: 按下面的上限修正。
+gnss_fusion_enabled: true
+# 单位 Hz，按数据时间计算。1.0 = 每秒，0.5 = 每 2 秒，0.2 = 每 5 秒，0.1 = 每 10 秒。
+# 0.0 = 不限频 (Trimble 10 Hz / u-blox 5 Hz)，基站仅 1 Hz，非同步历元不做 RTK。
+gnss_fusion_rate_hz: 0.0
+
+# 基站天线实测 ECEF [X, Y, Z] (m)，不是上面的移动站初值。null: 用 bag 基站伪距估算，仅 FLOAT。
+base_position_ecef_m: null
+# 仅在填写准确的基站坐标并通过整数检验后才允许 FIX。
+rtk_fix_enabled: false
+
+# Approximate starting alignment in NED/FRD, shared by both receivers.
+runs:
+  0:
+    name: Odaiba
+    bag: odaiba_flu
+    initial_rpy_deg: [-1.8, 0.9, -33.0]
+  1:
+    name: Shinjuku
+    bag: shinjuku_flu
+    initial_rpy_deg: [-1.8, -0.2, -101.0]
+
+sensors:
+  0:
+    name: Trimble NetR9
+    rover_observation_topic: /gnss/raw_observations/trimble
+    base_observation_topic: /gnss/base_observations/trimble
+    # Replace after checking UrbanNav sensor-to-antenna calibration.
+    lever_arm_imu_to_gnss_m: [0.0, 0.0, 0.0]
+  1:
+    name: u-blox
+    rover_observation_topic: /gnss/raw_observations/ublox
+    base_observation_topic: /gnss/base_observations/trimble
+    # Replace after checking UrbanNav sensor-to-antenna calibration.
+    lever_arm_imu_to_gnss_m: [0.0, 0.0, 0.0]
+
+fusion:
+  ephemeris_topic: /gnss/broadcast_ephemeris
+  path_publish_stride: 10  # 5 Hz with the 50 Hz IMU
+  path_point_stride: 5

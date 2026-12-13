@@ -84,26 +84,32 @@ Eigen::Quaterniond attitude_from_rpy_deg(const Eigen::Vector3d & rpy_deg)
          Eigen::AngleAxisd(rpy_deg.x() * scale, Eigen::Vector3d::UnitX());
 }
 
+const Eigen::Matrix3d & ned_to_enu_matrix()
+{
+  static const Eigen::Matrix3d rotation = (Eigen::Matrix3d() <<
+    0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, -1.0).finished();
+  return rotation;
+}
+
+const Eigen::Matrix3d & frd_to_flu_matrix()
+{
+  static const Eigen::Matrix3d rotation = Eigen::Vector3d(1.0, -1.0, -1.0).asDiagonal();
+  return rotation;
+}
+
 Eigen::Quaterniond rotation_to_ros_enu_flu(const Eigen::Quaterniond & q_ned_frd)
 {
-  Eigen::Matrix3d ned_to_enu;
-  ned_to_enu << 0.0, 1.0, 0.0,
-    1.0, 0.0, 0.0,
-    0.0, 0.0, -1.0;
-  Eigen::Matrix3d frd_to_flu;
-  frd_to_flu << 1.0, 0.0, 0.0,
-    0.0, -1.0, 0.0,
-    0.0, 0.0, -1.0;
-  return Eigen::Quaterniond(ned_to_enu * q_ned_frd.toRotationMatrix() * frd_to_flu).normalized();
+  return Eigen::Quaterniond(ned_to_enu_matrix() * q_ned_frd.toRotationMatrix() *
+    frd_to_flu_matrix()).normalized();
 }
 
 Eigen::Vector3d ned_to_enu(const Eigen::Vector3d & value)
 {
-  return {value.y(), value.x(), -value.z()};
+  return ned_to_enu_matrix() * value;
 }
 
 Eigen::Vector3d frd_to_flu(const Eigen::Vector3d & value)
 {
-  return {value.x(), -value.y(), -value.z()};
+  return frd_to_flu_matrix() * value;
 }
 }  // namespace gnss_ins_sim

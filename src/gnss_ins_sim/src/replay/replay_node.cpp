@@ -1,4 +1,5 @@
 #include "replay_node_internal.hpp"
+#include "parameters.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -13,11 +14,10 @@
 
 namespace gnss_ins_sim
 {
-using Eigen::Quaterniond;
-using Eigen::Vector3d;
 
 ReplayNode::ReplayNode()
-: Node("gnss_ins_replay"), last_wall_time_(std::chrono::steady_clock::now())
+: Node("gnss_ins_replay"), last_wall_time_(std::chrono::steady_clock::now()),
+  estimate_path_(ros::read_path_capacity(*this)), truth_path_(estimate_path_)
 {
   const char * data_env = std::getenv("GNSS_INS_DATA_DIR");
   const std::string default_data_dir = data_env ? data_env :
@@ -35,20 +35,15 @@ ReplayNode::ReplayNode()
   duration_ = declare_parameter<double>("duration_sec", 0.0);
   shutdown_on_completion_ = declare_parameter<bool>("shutdown_on_completion", false);
   const bool attitude_from_truth = declare_parameter<bool>("initial_attitude_from_truth", true);
-  const double initial_roll = declare_parameter<double>("initial_roll_deg", 0.0);
-  const double initial_pitch = declare_parameter<double>("initial_pitch_deg", 0.0);
-  const double initial_yaw = declare_parameter<double>("initial_yaw_deg", 0.0);
-  const Vector3d lever_arm(
-    declare_parameter<double>("lever_arm_x", 0.045),
-    declare_parameter<double>("lever_arm_y", 0.46),
-    declare_parameter<double>("lever_arm_z", -0.238));
-  const FusionMethod fusion_method = fusion_method_from_id(
-    declare_parameter<int>("fusion_method", 0));
-  RCLCPP_INFO(get_logger(), "Fusion method: %s", fusion_method_name(fusion_method));
-  const double accel_noise = declare_parameter<double>("accel_noise_density", 0.02);
-  const double gyro_noise = declare_parameter<double>("gyro_noise_density", 0.002);
-  const double accel_bias_rw = declare_parameter<double>("accel_bias_random_walk", 0.0002);
-  const double gyro_bias_rw = declare_parameter<double>("gyro_bias_random_walk", 0.00002);
+  FusionConfig defaults;
+  defaults.lever_arm_frd = {0.045, 0.46, -0.238};
+  defaults.rate_hz = 0.0;
+  defaults.timing.reorder_window_s = 0.0;
+  auto fusion = ros::read_fusion_config(*this, defaults);
+  if (fusion.mode != CouplingMode::loose || fusion.timing.reorder_window_s != 0.0) {
+    throw std::invalid_argument("file replay requires ordered loose input with reorder_window_s=0");
+  }
+  RCLCPP_INFO(get_logger(), "Fusion method: %s", fusion_method_name(fusion.loose_method));
   imu_topic_ = declare_parameter<std::string>("imu_topic", "/imu/data_raw");
   gnss_topic_ = declare_parameter<std::string>("gnss_topic", "/gnss/fix");
   odometry_topic_ = declare_parameter<std::string>("odometry_topic", "/ins/odometry");
@@ -57,11 +52,9 @@ ReplayNode::ReplayNode()
   truth_path_topic_ = declare_parameter<std::string>("truth_path_topic", "/ins/truth_path");
   path_publish_stride_ = declare_parameter<int>("path_publish_stride", 200);
 
-  if (playback_rate_ < 0.0 || start_offset_ < 0.0 || duration_ < 0.0) {
+  if (!std::isfinite(playback_rate_) || !std::isfinite(start_offset_) || !std::isfinite(duration_) ||
+      playback_rate_ < 0.0 || start_offset_ < 0.0 || duration_ < 0.0) {
     throw std::invalid_argument("playback_rate, start_offset_sec and duration_sec must be non-negative");
-  }
-  if (lever_arm.norm() > 100.0) {
-    throw std::invalid_argument("lever arm is implausibly large; values are in meters");
   }
   if (path_publish_stride_ < 1) {
     throw std::invalid_argument("path_publish_stride must be at least one");
@@ -92,42 +85,29 @@ ReplayNode::ReplayNode()
     throw std::invalid_argument("selected replay duration contains no IMU samples");
   }
 
-  const auto gnss_near_start = std::lower_bound(
-    gnss_.begin(), gnss_.end(), start_time_,
-    [](const GnssSample & sample, double time) {return sample.time < time;});
-  std::size_t initial_gnss_index = gnss_near_start == gnss_.end() ? gnss_.size() - 1 :
-    static_cast<std::size_t>(gnss_near_start - gnss_.begin());
-  if (initial_gnss_index > 0 &&
-    std::abs(gnss_[initial_gnss_index - 1].time - start_time_) <=
-    std::abs(gnss_[initial_gnss_index].time - start_time_))
-  {
-    --initial_gnss_index;
-  }
-  const GnssSample & initial_fix = gnss_[initial_gnss_index];
-  local_ned_ = std::make_unique<LocalNed>(initial_fix);
-  Quaterniond initial_attitude = attitude_from_rpy_deg({initial_roll, initial_pitch, initial_yaw});
-  Vector3d initial_velocity = Vector3d::Zero();
   if (!truth_.empty() && attitude_from_truth) {
     const TruthSample & initial_truth = truth_[nearest_truth_index(start_time_)];
-    initial_attitude = attitude_from_rpy_deg(initial_truth.rpy_deg);
-    initial_velocity = initial_truth.velocity_ned;
+    fusion.initial_rpy_deg = initial_truth.rpy_deg;
+    fusion.initial_velocity_ned = initial_truth.velocity_ned;
     RCLCPP_INFO(get_logger(), "Initial roll/pitch/yaw taken from truth data: %.3f, %.3f, %.3f deg",
       initial_truth.rpy_deg.x(), initial_truth.rpy_deg.y(), initial_truth.rpy_deg.z());
   } else if (attitude_from_truth) {
     RCLCPP_WARN(get_logger(),
       "Truth initialization requested but no truth data is available; using angle parameters");
   }
-  const Vector3d initial_antenna_position = local_ned_->to_ned(
-    initial_fix.latitude, initial_fix.longitude, initial_fix.height);
-  filter_ = std::make_unique<GnssInsEstimator>(
-    initial_antenna_position - initial_attitude * lever_arm, initial_velocity,
-    initial_attitude, lever_arm, accel_noise, gyro_noise, accel_bias_rw, gyro_bias_rw,
-    fusion_method);
-  gnss_index_ = static_cast<std::size_t>(std::lower_bound(
-    gnss_.begin(), gnss_.end(), start_time_,
-    [](const GnssSample & sample, double time) {return sample.time < time;}) - gnss_.begin());
-  if (gnss_index_ < gnss_.size() && gnss_[gnss_index_].time <= start_time_ + 1e-9) {
-    ++gnss_index_;  // The nearby fix already initialized the position.
+  // If playback starts mid-recording, seed from the last known fix. Otherwise
+  // wait for a real fix instead of using a future observation before its time.
+  engine_ = std::make_unique<FusionEngine>(fusion);
+  const double first = imu_[imu_index_].time;
+  const auto next = std::upper_bound(gnss_.begin(), gnss_.end(), first,
+    [](double time, const GnssSample & sample) {return time < sample.time;});
+  gnss_index_ = static_cast<std::size_t>(next - gnss_.begin());
+  if (gnss_index_ > 0) {
+    auto origin = gnss_[gnss_index_ - 1];
+    origin.time = first;
+    engine_->push_gnss(origin);
+  } else if (gnss_.front().time > imu_[end_index_ - 1].time) {
+    throw std::invalid_argument("no GNSS origin before the end of the selected IMU window");
   }
 
   imu_publisher_ = create_publisher<sensor_msgs::msg::Imu>(imu_topic_, rclcpp::SensorDataQoS());
@@ -137,8 +117,6 @@ ReplayNode::ReplayNode()
   const auto path_qos = rclcpp::QoS(rclcpp::KeepLast(1)).reliable().transient_local();
   estimate_path_publisher_ = create_publisher<nav_msgs::msg::Path>(estimate_path_topic_, path_qos);
   truth_path_publisher_ = create_publisher<nav_msgs::msg::Path>(truth_path_topic_, path_qos);
-  estimate_path_.header.frame_id = "map";
-  truth_path_.header.frame_id = "map";
   open_csv();
   base_stamp_ns_ = get_clock()->now().nanoseconds();
   last_wall_time_ = std::chrono::steady_clock::now();

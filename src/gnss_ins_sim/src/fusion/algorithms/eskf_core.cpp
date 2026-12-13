@@ -2,7 +2,6 @@
 
 #include "gnss_ins_sim/navigation/math.hpp"
 
-
 namespace gnss_ins_sim
 {
 namespace
@@ -25,30 +24,38 @@ GnssInsEskf::GnssInsEskf(double accel_noise,
   identity_.setIdentity();
 }
 
-void GnssInsEskf::propagate_covariance(const InsState & state,
-                                       const Vector3d & angular_rate_frd,
-                                       const Vector3d & specific_force_frd,
-                                       double dt)
+Matrix15d GnssInsEskf::process_noise(double dt) const
+{
+  Matrix15d q = Matrix15d::Zero();
+  q.block<3, 3>(kVelocity, kVelocity).diagonal().array() += accel_noise_ * accel_noise_ * dt;
+  q.block<3, 3>(kAttitude, kAttitude).diagonal().array() += gyro_noise_ * gyro_noise_ * dt;
+  q.block<3, 3>(kAccelBias, kAccelBias).diagonal().array() += accel_bias_rw_ * accel_bias_rw_ * dt;
+  q.block<3, 3>(kGyroBias, kGyroBias).diagonal().array() += gyro_bias_rw_ * gyro_bias_rw_ * dt;
+  return q;
+}
+
+Matrix15d GnssInsEskf::propagate_covariance(const InsState & state,
+                                           const Vector3d & angular_rate_frd,
+                                           const Vector3d & specific_force_frd,
+                                           double dt)
 {
   if (dt <= 0.0) {
-    return;
+    return identity_;
   }
 
   Matrix15d system = Matrix15d::Zero();
-  system.block<3, 3>(0, 3).setIdentity();
-  system.block<3, 3>(3, 6) =
+  system.block<3, 3>(kPosition, kVelocity).setIdentity();
+  system.block<3, 3>(kVelocity, kAttitude) =
     -state.q_ned_frd.toRotationMatrix() * skew(specific_force_frd);
-  system.block<3, 3>(3, 9) = -state.q_ned_frd.toRotationMatrix();
-  system.block<3, 3>(6, 6) = -skew(angular_rate_frd);
-  system.block<3, 3>(6, 12) = -Matrix3d::Identity();
+  system.block<3, 3>(kVelocity, kAccelBias) = -state.q_ned_frd.toRotationMatrix();
+  system.block<3, 3>(kAttitude, kAttitude) = -skew(angular_rate_frd);
+  system.block<3, 3>(kAttitude, kGyroBias) = -Matrix3d::Identity();
 
   const Matrix15d transition = identity_ + system * dt;
   covariance_ = transition * covariance_ * transition.transpose();
-  covariance_.block<3, 3>(3, 3).diagonal().array() += accel_noise_ * accel_noise_ * dt;
-  covariance_.block<3, 3>(6, 6).diagonal().array() += gyro_noise_ * gyro_noise_ * dt;
-  covariance_.block<3, 3>(9, 9).diagonal().array() += accel_bias_rw_ * accel_bias_rw_ * dt;
-  covariance_.block<3, 3>(12, 12).diagonal().array() += gyro_bias_rw_ * gyro_bias_rw_ * dt;
-  covariance_ = 0.5 * (covariance_ + covariance_.transpose());
+  covariance_ += process_noise(dt);
+  covariance_ = (0.5 * (covariance_ + covariance_.transpose())).eval();
+  return transition;
 }
 
 void GnssInsEskf::apply_bias_correction(const Vector3d & accel_bias_error,

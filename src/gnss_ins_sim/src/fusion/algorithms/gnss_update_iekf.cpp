@@ -19,8 +19,8 @@ public:
     detail::Gain153d k;
     for (int iteration = 0; iteration < 5; ++iteration) {
       InsState iterated = state;
-      iterated.position_ned += total.segment<3>(0);
-      const Eigen::Vector3d angle = total.segment<3>(6);
+      iterated.position_ned += total.segment<3>(kPosition);
+      const Eigen::Vector3d angle = total.segment<3>(kAttitude);
       if (angle.norm() > 1e-15) {
         iterated.q_ned_frd = (iterated.q_ned_frd * Eigen::Quaterniond(
           Eigen::AngleAxisd(angle.norm(), angle.normalized()))).normalized();

@@ -1,5 +1,10 @@
-# Parameters for scripts/start_bag_fusion.sh
-# Select one recorded IMU dataset with sensor_index (0 to 3).
+# Awesome GINS dataset configuration for scripts/start_bag_fusion.sh.
+extends: defaults.yaml
+dataset: awesome_gins
+data_root: data/Awesome GINS Dataset
+coupling_mode: loose # loose or tight
+loose_coupling_available: true
+# Select one IMU recording (0 to 3).
 sensor_index: 0
 playback_rate: 1.0
 
@@ -32,17 +37,4 @@ sensors:
     initial_rpy_deg: [1.50689, -0.07204, 278.53459]
 
 # Fusion algorithm selector: 0=EKF, 1=IEKF, 2=robust/adaptive EKF, 3=complementary, 4=UKF, 5=CKF, 6=STKF.
-fusion_method: 0
-
-fusion:
-  accel_noise_density: 0.02
-  gyro_noise_density: 0.002
-  accel_bias_random_walk: 0.0002
-  gyro_bias_random_walk: 0.00002
-  path_publish_stride: 100
-  path_point_stride: 10
-  imu_topic: /imu/data_raw
-  gnss_topic: /gnss/fix
-  odometry_topic: /ins/odometry
-  fused_fix_topic: /ins/fix
-  path_topic: /ins/path
+fusion_method: 0  # Or ekf / iekf / robust_adaptive_ekf / complementary / ukf / ckf / stkf

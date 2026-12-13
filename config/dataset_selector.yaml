@@ -1,0 +1,4 @@
+# 默认启动入口：选择要运行的数据集配置。
+# 0 = Awesome GINS（松耦合）
+# 1 = UrbanNav（紧耦合）
+dataset_index: 1

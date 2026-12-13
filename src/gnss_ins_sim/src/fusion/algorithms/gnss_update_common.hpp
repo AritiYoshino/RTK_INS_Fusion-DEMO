@@ -1,11 +1,12 @@
 #pragma once
 
+#include "gnss_ins_sim/fusion/algorithms/eskf_core.hpp"
 #include "gnss_ins_sim/navigation/math.hpp"
 
 namespace gnss_ins_sim::detail
 {
-using Matrix315d = Eigen::Matrix<double, 3, 15>;
-using Gain153d = Eigen::Matrix<double, 15, 3>;
+using Matrix315d = Eigen::Matrix<double, 3, kInsDim>;
+using Gain153d = Eigen::Matrix<double, kInsDim, 3>;
 
 inline void linearize_gnss(const InsState & state,
                            const Eigen::Vector3d & lever_arm,
@@ -17,7 +18,7 @@ inline void linearize_gnss(const InsState & state,
   residual = measurement - (state.position_ned + rotation * lever_arm);
   observation.setZero();
   observation.block<3, 3>(0, 0).setIdentity();
-  observation.block<3, 3>(0, 6) = -rotation * skew(lever_arm);
+  observation.block<3, 3>(0, kAttitude) = -rotation * skew(lever_arm);
 }
 
 inline Eigen::Matrix3d measurement_covariance(const Eigen::Vector3d & sigma)
@@ -41,6 +42,6 @@ inline void joseph_update(Matrix15d & covariance,
   const Matrix15d residual_map = Matrix15d::Identity() - kalman_gain * observation;
   covariance = residual_map * covariance * residual_map.transpose() +
     kalman_gain * noise * kalman_gain.transpose();
-  covariance = 0.5 * (covariance + covariance.transpose());
+  covariance = (0.5 * (covariance + covariance.transpose())).eval();
 }
 }  // namespace gnss_ins_sim::detail

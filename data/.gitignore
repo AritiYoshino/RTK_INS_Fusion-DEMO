@@ -1,3 +1,4 @@
-*.pos
-*.nav
-*.txt
+# Dataset bags and downloaded source data stay local; do not add multi-GB payloads to Git.
+/Awesome GINS Dataset/
+/UrbanNav Dataset/
+/urbannav/
